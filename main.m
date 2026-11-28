@@ -192,9 +192,13 @@ static BOOL IsRemoteDaemon(NSNumber *pid) {
     }
     self.readableLogs = 0;
 
-    NSDate *now = NSDate.date;
-    NSDate *yesterday = [NSCalendar.currentCalendar dateByAddingUnit:NSCalendarUnitDay value:-1 toDate:now options:0];
-    NSArray<NSString *> *paths = @[[self logPathForDate:yesterday], [self logPathForDate:now]];
+    NSMutableArray<NSString *> *paths = [NSMutableArray array];
+    // The daemon keeps its startup-date log open across midnight.
+    NSArray<NSString *> *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:self.directory error:NULL];
+    for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
+        if ([name hasSuffix:@"_rc-daemon.log"])
+            [paths addObject:[self.directory stringByAppendingPathComponent:name]];
+    }
     for (NSString *path in self.cursors.allKeys) {
         if (![paths containsObject:path]) [self.cursors removeObjectForKey:path];
     }
@@ -1191,7 +1195,7 @@ static int RunRemoteCheck(void) {
     NSBundle *oppo = [NSBundle bundleWithPath:@"/Applications/O+Connect.app"];
     NSString *version = [oppo objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"未知";
     printf("O+ Connect 版本 %s\n", version.UTF8String);
-    printf("连接日志（今天及昨天）  可读文件 %lu，Connected %lu，Idle %lu，未识别候选行 %lu\n",
+    printf("连接日志（全部日期）  可读文件 %lu，Connected %lu，Idle %lu，未识别候选行 %lu\n",
            (unsigned long)monitor.readableLogs, (unsigned long)monitor.connectionEvents,
            (unsigned long)monitor.idleEvents, (unsigned long)monitor.unparsedEvents);
     if (monitor.lastEventState) {
